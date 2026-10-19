@@ -1,0 +1,832 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1F2A24">
+<title>Court Board</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{
+  --clay:#B5502A; --clay-soft:#EBC3AF;
+  --turf:#3F5D3A; --turf-soft:#C3D4BA;
+  --chalk:#F6F2E9; --ink:#1F2A24; --ink-soft:#5C6B60;
+  --ball:#C9D94A; --line:#DCD5C6; --white:#fff; --danger:#A8321A;
+  --display:'Oswald','Arial Narrow',sans-serif;
+  --body:'Inter',-apple-system,'Segoe UI',sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--chalk);color:var(--ink);font-family:var(--body);font-size:14px;-webkit-text-size-adjust:100%}
+body.lock{overflow:hidden}
+button{font-family:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.hidden{display:none!important}
+
+/* ---------- auth / setup ---------- */
+.auth{max-width:380px;margin:0 auto;padding:max(48px,env(safe-area-inset-top)) 20px 40px}
+.brand{font-family:var(--display);text-transform:uppercase;font-weight:700;font-size:30px;line-height:1;letter-spacing:.02em}
+.brand span{color:var(--clay)}
+.tagline{color:var(--ink-soft);margin:8px 0 28px}
+.auth label{display:block;font-size:12px;font-weight:600;color:var(--ink-soft);margin:14px 0 6px;letter-spacing:.03em;text-transform:uppercase}
+.auth input,.sheet input[type=text],.sheet input[type=number],.form input,.form select{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:6px;background:var(--white);font:inherit;font-size:16px}
+.auth .btn{width:100%;margin-top:18px}
+.msg{font-size:13px;margin-top:12px;min-height:18px;color:var(--danger)}
+.msg.ok{color:var(--turf)}
+.fine{font-size:12px;color:var(--ink-soft);margin-top:18px;line-height:1.5}
+
+.btn{border:0;border-radius:6px;padding:11px 16px;font-size:14px;font-weight:600;cursor:pointer;background:var(--white);border:1px solid var(--line)}
+.btn.primary{background:var(--ink);color:var(--chalk);border-color:var(--ink)}
+.btn.danger{background:var(--white);color:var(--danger);border-color:var(--danger)}
+.btn.sm{padding:6px 10px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+/* ---------- shell ---------- */
+.app{max-width:980px;margin:0 auto;padding:0 12px calc(84px + env(safe-area-inset-bottom))}
+.top{position:sticky;top:0;z-index:20;background:var(--chalk);display:flex;align-items:center;gap:10px;padding:max(10px,env(safe-area-inset-top)) 0 10px}
+.top .name{flex:1;min-width:0}
+.club{font-family:var(--display);text-transform:uppercase;font-weight:700;font-size:19px;line-height:1;letter-spacing:.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.club span{color:var(--clay)}
+.sub{font-size:11px;color:var(--ink-soft);margin-top:3px}
+.clock{background:var(--ink);color:var(--ball);font-family:var(--display);font-weight:600;font-size:18px;padding:6px 11px;border-radius:5px;letter-spacing:.06em;display:flex;align-items:center;gap:7px}
+.clock i{width:7px;height:7px;border-radius:50%;background:var(--ball);animation:pulse 1.8s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.me{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--white);font-family:var(--display);font-weight:600;font-size:13px;cursor:pointer}
+
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:var(--ink);padding-bottom:env(safe-area-inset-bottom)}
+.tabs .in{max-width:980px;margin:0 auto;display:flex}
+.tab{flex:1;background:none;border:0;color:#aab5ac;padding:11px 4px 10px;font-size:12px;font-weight:500;cursor:pointer;position:relative;letter-spacing:.02em}
+.tab.on{color:var(--chalk);box-shadow:inset 0 3px 0 var(--ball)}
+.tab .n{background:var(--ball);color:var(--ink);border-radius:9px;font-size:10px;font-weight:700;padding:1px 6px;margin-left:4px}
+
+/* ---------- right now ---------- */
+.now{background:var(--white);border:1px solid var(--line);border-radius:8px;padding:12px;margin-bottom:12px}
+.now-h{font-family:var(--display);text-transform:uppercase;font-size:13px;font-weight:600;letter-spacing:.05em;display:flex;align-items:center;gap:7px;margin-bottom:9px}
+.now-h i{width:7px;height:7px;border-radius:50%;background:var(--turf);animation:pulse 1.8s infinite}
+.now-h em{font-style:normal;color:var(--ink-soft);font-family:var(--body);text-transform:none;letter-spacing:0;font-weight:400;font-size:12px;margin-left:auto}
+.free-row{display:flex;gap:7px;flex-wrap:wrap}
+.free{background:var(--chalk);border:1px solid var(--line);border-left-width:4px;border-radius:5px;padding:6px 10px;text-align:left;cursor:pointer;line-height:1.2}
+.free.clay{border-left-color:var(--clay)} .free.turf{border-left-color:var(--turf)} .free.hard{border-left-color:var(--ink-soft)}
+.free b{display:block;font-size:13px} .free small{color:var(--ink-soft);font-size:11px}
+.now p{margin:0;color:var(--ink-soft);font-size:13px}
+
+/* ---------- day pills / filters ---------- */
+.days{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px;scrollbar-width:none}
+.days::-webkit-scrollbar{display:none}
+.day{flex:0 0 auto;width:48px;padding:6px 0;background:var(--white);border:1px solid var(--line);border-radius:6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px}
+.day span{font-size:10px;color:var(--ink-soft);text-transform:uppercase;letter-spacing:.04em}
+.day b{font-family:var(--display);font-size:17px;font-weight:600}
+.day.on{background:var(--ink);border-color:var(--ink);color:var(--chalk)} .day.on span{color:var(--ball)}
+.bar{display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--white);border-radius:100px;padding:5px 12px;font-size:12px;cursor:pointer;color:var(--ink-soft)}
+.chip.on{background:var(--ink);color:var(--chalk);border-color:var(--ink)}
+.bar .sp{flex:1}
+.legend{display:flex;gap:12px;font-size:11px;color:var(--ink-soft);margin-bottom:8px;flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+
+/* ---------- the grid ---------- */
+.gridwrap{border:1px solid var(--line);border-radius:8px;overflow:auto;background:var(--white);max-height:calc(100dvh - 330px);min-height:340px;overscroll-behavior:contain}
+.grid{display:grid;position:relative;width:100%}
+.gh{position:sticky;top:0;z-index:6;background:var(--ink);color:var(--chalk);display:flex;flex-direction:column;align-items:center;justify-content:center;font-family:var(--display);line-height:1.1;border-right:1px solid #33433a}
+.gh b{font-size:13px;font-weight:600;letter-spacing:.03em}
+.gh small{font-size:10px;font-weight:500;letter-spacing:.08em;text-transform:uppercase;opacity:.75}
+.gh.clay{box-shadow:inset 0 3px 0 var(--clay)} .gh.turf{box-shadow:inset 0 3px 0 #6E9A66} .gh.hard{box-shadow:inset 0 3px 0 #8a96a0}
+.gh.corner{left:0;z-index:8}
+.tl{position:sticky;left:0;z-index:4;background:var(--chalk);font-family:var(--display);font-size:11px;font-weight:600;color:var(--ink);padding:0 6px 0 0;text-align:right;border-bottom:1px solid var(--line);border-right:1px solid var(--line);display:flex;align-items:flex-start;justify-content:flex-end;padding-top:3px}
+.tl.half{color:#9aa59d;font-weight:500}
+.cell{border:0;border-bottom:1px solid var(--line);border-right:1px solid var(--line);background:var(--white);cursor:pointer;padding:0}
+.cell.half{border-bottom-style:dotted}
+.cell:hover{background:#EEF1E2}
+.cell.past{background:#F3F0E8;cursor:default}
+.cell.past:hover{background:#F3F0E8}
+.blk{z-index:2;margin:1px 2px;border:0;border-left:4px solid;border-radius:5px;padding:3px 6px;text-align:left;cursor:pointer;overflow:hidden;display:flex;flex-direction:column;gap:1px;font-size:11px;line-height:1.2;min-width:0}
+.blk.s1{flex-direction:row;align-items:center;gap:5px;padding:0 6px}
+.blk.clay{background:var(--clay-soft);border-color:var(--clay)}
+.blk.turf{background:var(--turf-soft);border-color:var(--turf)}
+.blk.hard{background:#D6DCE0;border-color:#6d7b85}
+.blk.mine{box-shadow:0 0 0 2px var(--ink)}
+.blk.block{background:repeating-linear-gradient(135deg,#E8E3D6,#E8E3D6 6px,#DDD6C6 6px,#DDD6C6 12px);border-color:var(--ink-soft);color:var(--ink-soft)}
+.blk .who{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.blk .meta{color:#4b5a50;font-size:10px;white-space:nowrap}
+.tag-open{background:var(--ball);color:var(--ink);border-radius:3px;padding:0 5px;font-weight:700;font-size:10px;align-self:flex-start;white-space:nowrap}
+.nowline{grid-column:1/-1;height:2px;background:var(--ball);box-shadow:0 0 0 1px var(--ink);z-index:5;pointer-events:none;align-self:start}
+.foot{text-align:center;color:var(--ink-soft);font-size:11px;margin-top:10px}
+
+/* ---------- cards / lists ---------- */
+.h2{font-family:var(--display);text-transform:uppercase;font-size:15px;font-weight:600;letter-spacing:.05em;margin:16px 0 8px}
+.h2:first-child{margin-top:4px}
+.card{width:100%;display:flex;gap:12px;align-items:center;text-align:left;background:var(--white);border:1px solid var(--line);border-left:4px solid var(--ink-soft);border-radius:8px;padding:11px 12px;margin-bottom:8px;cursor:pointer}
+.card.clay{border-left-color:var(--clay)} .card.turf{border-left-color:var(--turf)}
+.card .t{font-family:var(--display);font-size:16px;font-weight:600;min-width:84px;line-height:1.15}
+.card .t small{display:block;font-family:var(--body);font-size:11px;font-weight:400;color:var(--ink-soft)}
+.card .d{flex:1;min-width:0;font-size:13px}
+.card .d b{display:block}
+.card .d span{color:var(--ink-soft);font-size:12px}
+.empty{background:var(--white);border:1px dashed var(--line);border-radius:8px;padding:26px 18px;text-align:center;color:var(--ink-soft)}
+.empty .btn{margin-top:12px}
+.pill{display:inline-block;font-size:10px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;padding:2px 7px;border-radius:3px;background:var(--chalk);border:1px solid var(--line);color:var(--ink-soft);margin-left:6px;vertical-align:1px}
+.pill.open{background:var(--ball);border-color:var(--ball);color:var(--ink)}
+.quota{font-size:12px;color:var(--ink-soft);margin:-2px 0 10px}
+
+/* ---------- admin ---------- */
+.panel{background:var(--white);border:1px solid var(--line);border-radius:8px;padding:14px;margin-bottom:12px}
+.form label{display:block;font-size:11px;font-weight:600;color:var(--ink-soft);margin:10px 0 5px;letter-spacing:.04em;text-transform:uppercase}
+.form .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.form .checks{display:flex;flex-wrap:wrap;gap:6px}
+.form .checks label{display:flex;align-items:center;gap:6px;margin:0;text-transform:none;font-size:13px;font-weight:500;color:var(--ink);background:var(--chalk);border:1px solid var(--line);border-radius:5px;padding:6px 9px}
+.form .checks input{width:auto}
+.form .btn{margin-top:14px}
+.row{display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px}
+.row:last-child{border-bottom:0}
+.row .g{flex:1;min-width:0}
+.row .g small{display:block;color:var(--ink-soft);font-size:11px}
+
+/* ---------- sheet + toast ---------- */
+.sheet-bg{position:fixed;inset:0;background:rgba(31,42,36,.55);z-index:60;display:flex;align-items:flex-end;justify-content:center;opacity:0;transition:opacity .15s}
+.sheet-bg.in{opacity:1}
+.sheet{background:var(--white);width:100%;max-width:440px;border-radius:14px 14px 0 0;padding:18px 18px calc(18px + env(safe-area-inset-bottom));max-height:90dvh;overflow:auto;transform:translateY(24px);transition:transform .18s}
+.sheet-bg.in .sheet{transform:none}
+@media(min-width:600px){.sheet-bg{align-items:center}.sheet{border-radius:14px}}
+.sheet h3{margin:0;font-family:var(--display);text-transform:uppercase;font-size:21px;font-weight:700;letter-spacing:.02em;display:flex;align-items:center;gap:8px}
+.sheet .when{color:var(--ink-soft);margin:3px 0 14px}
+.sheet label.l{display:block;font-size:11px;font-weight:600;color:var(--ink-soft);margin:14px 0 6px;letter-spacing:.04em;text-transform:uppercase}
+.dur{display:flex;gap:6px}
+.dur button{flex:1;padding:9px 0;border:1px solid var(--line);background:var(--white);border-radius:6px;font-weight:600;cursor:pointer}
+.dur button.on{background:var(--ink);color:var(--chalk);border-color:var(--ink)}
+.dur button:disabled{opacity:.35;cursor:not-allowed}
+.opt{display:flex;gap:10px;align-items:flex-start;margin-top:14px;font-size:13px;cursor:pointer}
+.opt input{margin-top:2px;width:18px;height:18px;accent-color:var(--ink)}
+.opt small{display:block;color:var(--ink-soft);font-size:12px}
+.acts{display:flex;gap:8px;margin-top:18px}
+.acts .btn{flex:1}
+.acts.col{flex-direction:column}
+.players{margin:2px 0 0;padding:0;list-style:none}
+.players li{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--line)}
+.players li.seat{color:var(--ink-soft);border-bottom-style:dashed}
+.players .av{width:24px;height:24px;border-radius:50%;background:var(--chalk);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;font-family:var(--display)}
+.note{background:var(--chalk);border-radius:6px;padding:9px 11px;margin-bottom:4px}
+.tag{font-family:var(--body);font-size:10px;font-weight:700;letter-spacing:.06em;padding:2px 7px;border-radius:3px;color:#fff;vertical-align:3px}
+.tag.clay{background:var(--clay)} .tag.turf{background:var(--turf)} .tag.hard{background:#6d7b85}
+.toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--chalk);padding:10px 16px;border-radius:7px;z-index:80;font-size:13px;max-width:90vw;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.toast.err{background:var(--danger)}
+@media (max-width:480px){.club{font-size:17px}.card .t{min-width:70px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<noscript><p style="padding:24px">Court Board needs JavaScript to run.</p></noscript>
+
+<script>
+/* =====================================================================
+   1. CONFIG — fill these in (Supabase > Project Settings > API)
+   The anon key is safe to publish: the database rules (RLS) protect the data.
+   ===================================================================== */
+const CONFIG = {
+  SUPABASE_URL: 'https://YOUR-PROJECT.supabase.co',
+  SUPABASE_ANON_KEY: 'YOUR-ANON-PUBLIC-KEY',
+  CLUB_NAME: 'Your Tennis Club'
+};
+
+/* =====================================================================
+   2. Helpers
+   ===================================================================== */
+const SLOT_MS = 30 * 60 * 1000, ROW_H = 30;
+const $ = s => document.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2, '0');
+const fmtT = d => pad(d.getHours()) + ':' + pad(d.getMinutes());
+const fmtDay = d => d.toLocaleDateString(undefined, {weekday:'short', day:'numeric', month:'short'});
+const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const sameDay = (a, b) => startOfDay(a).getTime() === startOfDay(b).getTime();
+const floorSlot = d => new Date(Math.floor(d.getTime() / SLOT_MS) * SLOT_MS);
+const shortName = n => { const p = String(n || 'Member').trim().split(/\s+/); return p.length > 1 ? p[0] + ' ' + p[p.length - 1][0] + '.' : p[0]; };
+const initials = n => String(n || '?').trim().split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+const surfaceLabel = s => ({clay:'Clay', turf:'Turf', hard:'Hard'}[s] || s);
+const toLocalInput = d => d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+
+/* =====================================================================
+   3. State
+   ===================================================================== */
+const S = {
+  uid: undefined, session: null, profile: null, stage: 'loading', err: '',
+  settings: null, courts: [], bookings: [], members: [],
+  tab: 'courts', day: startOfDay(new Date()), filter: 'all',
+  sentTo: null, sheet: null, channel: null
+};
+let sb = null;
+
+const configured = () => !/YOUR-/.test(CONFIG.SUPABASE_URL + CONFIG.SUPABASE_ANON_KEY);
+const courtById = id => S.courts.find(c => c.id === id);
+const shownCourts = () => S.filter === 'all' ? S.courts : S.courts.filter(c => c.surface === S.filter);
+const isAdmin = () => !!(S.profile && S.profile.is_admin);
+
+/* =====================================================================
+   4. Data
+   ===================================================================== */
+const SEL = 'id,court_id,user_id,kind,starts_at,ends_at,note,looking_for_players,' +
+  'owner:profiles!user_id(display_name),' +
+  'booking_players(user_id,player:profiles!user_id(display_name))';
+
+async function loadBookings() {
+  const from = startOfDay(new Date());
+  const to = addDays(from, ((S.settings && S.settings.max_advance_days) || 14) + 2);
+  const { data, error } = await sb.from('bookings').select(SEL)
+    .gt('ends_at', from.toISOString()).lt('starts_at', to.toISOString())
+    .order('starts_at').limit(1000);
+  if (error) { toast(error.message, true); return; }
+  S.bookings = data.map(b => ({
+    id: b.id, court_id: b.court_id, user_id: b.user_id, kind: b.kind, note: b.note,
+    looking_for_players: b.looking_for_players,
+    s: new Date(b.starts_at), e: new Date(b.ends_at),
+    ownerName: b.owner ? b.owner.display_name : '',
+    players: (b.booking_players || []).map(p => ({ id: p.user_id, name: p.player ? p.player.display_name : 'Member' }))
+  }));
+}
+
+async function refresh() {
+  if (S.stage !== 'app') return;
+  await loadBookings();
+  if (S.tab === 'admin') { const el = $('#blockList'); if (el) el.innerHTML = adminBlocksHTML(); }
+  else renderTab();
+  if (S.sheet && S.sheet.type === 'detail' && !S.bookings.find(b => b.id === S.sheet.id)) closeSheet();
+  updateBadges();
+}
+
+function subscribe() {
+  if (S.channel) return;
+  let t;
+  const kick = () => { clearTimeout(t); t = setTimeout(refresh, 350); };
+  S.channel = sb.channel('court-board')
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'bookings' }, kick)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'booking_players' }, kick)
+    .subscribe();
+}
+function teardown() {
+  if (S.channel) { sb.removeChannel(S.channel); S.channel = null; }
+  S.bookings = []; S.courts = []; S.profile = null; S.settings = null; S.members = [];
+  closeSheet();
+}
+
+/* =====================================================================
+   5. Session flow
+   ===================================================================== */
+async function handleSession(session) {
+  const uid = session && session.user ? session.user.id : null;
+  if (uid === S.uid) return;
+  S.uid = uid; S.session = session;
+  if (!uid) { teardown(); S.stage = 'signin'; return render(); }
+  S.stage = 'loading'; render();
+  const { data: prof, error } = await sb.from('profiles').select('*').eq('id', uid).single();
+  if (error || !prof) { S.stage = 'error'; S.err = (error && error.message) || 'Could not load your profile.'; return render(); }
+  S.profile = prof;
+  if (!prof.is_member) { S.stage = 'join'; return render(); }
+  await enterApp();
+}
+
+async function enterApp() {
+  const [st, co] = await Promise.all([
+    sb.from('club_settings').select('*').eq('id', 1).single(),
+    sb.from('courts').select('*').eq('active', true).order('sort')
+  ]);
+  if (st.error || co.error) { S.stage = 'error'; S.err = (st.error || co.error).message; return render(); }
+  S.settings = st.data; S.courts = co.data || [];
+  await loadBookings();
+  S.stage = 'app'; S.tab = 'courts'; S.day = startOfDay(new Date());
+  subscribe(); render();
+}
+
+/* =====================================================================
+   6. Rendering — screens
+   ===================================================================== */
+function render() {
+  const root = $('#root');
+  if (S.stage === 'app') {
+    if (!$('#view')) root.innerHTML = shellHTML();
+    updateHeader(); renderTab(); updateBadges(); return;
+  }
+  let h = '';
+  if (S.stage === 'setup') h = setupHTML();
+  else if (S.stage === 'loading') h = `<div class="auth"><div class="brand"><span>Court</span> Board</div><p class="tagline">Loading…</p></div>`;
+  else if (S.stage === 'signin') h = signinHTML();
+  else if (S.stage === 'join') h = joinHTML();
+  else h = `<div class="auth"><div class="brand"><span>Court</span> Board</div><p class="msg">${esc(S.err)}</p><button class="btn" data-act="signout">Sign out</button></div>`;
+  root.innerHTML = h;
+}
+
+function setupHTML() {
+  return `<div class="auth"><div class="brand"><span>Court</span> Board</div>
+  <p class="tagline">Almost there — this site isn't connected to a database yet.</p>
+  <p class="fine">Open <b>index.html</b> and replace the two <b>YOUR-…</b> values in the CONFIG block with your Supabase project URL and anon key. See README.md for the full steps.</p></div>`;
+}
+
+function signinHTML() {
+  const sent = !!S.sentTo;
+  return `<div class="auth">
+  <div class="brand">${esc(CONFIG.CLUB_NAME)}</div>
+  <p class="tagline">Book a court in seconds and see who's playing.</p>
+  ${sent ? `
+    <p>We've emailed a sign-in link to <b>${esc(S.sentTo)}</b>. Open it on this device — or type the code from the email:</p>
+    <label for="otp">Code from the email</label>
+    <input id="otp" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456">
+    <button class="btn primary" data-act="verify-otp">Sign in</button>
+    <button class="btn" data-act="reset-email" style="margin-top:10px">Use a different email</button>
+  ` : `
+    <label for="email">Your email</label>
+    <input id="email" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com">
+    <button class="btn primary" data-act="send-link">Email me a sign-in link</button>
+    <p class="fine">No password needed. First time here? You'll be asked for the club code after you sign in.</p>
+  `}
+  <div class="msg" id="msg"></div></div>`;
+}
+
+function joinHTML() {
+  return `<div class="auth">
+  <div class="brand">${esc(CONFIG.CLUB_NAME)}</div>
+  <p class="tagline">Nearly there. Tell us who you are and enter the club code.</p>
+  <label for="jname">Your name</label>
+  <input id="jname" type="text" autocomplete="name" placeholder="Sam Carter" maxlength="40" value="${esc(S.profile && S.profile.display_name)}">
+  <label for="jcode">Club code</label>
+  <input id="jcode" type="text" autocapitalize="off" autocomplete="off" placeholder="Ask a committee member">
+  <button class="btn primary" data-act="join-club">Join the club</button>
+  <button class="btn" data-act="signout" style="margin-top:10px">Sign out</button>
+  <div class="msg" id="msg"></div></div>`;
+}
+
+function shellHTML() {
+  return `<div class="app">
+  <header class="top">
+    <div class="name"><div class="club">${esc(CONFIG.CLUB_NAME)}</div><div class="sub" id="sub"></div></div>
+    <div class="clock" title="Club time"><i></i><span id="clockText">--:--</span></div>
+    <button class="me" id="meBtn" data-act="menu" aria-label="Your account"></button>
+  </header>
+  <main id="view"></main>
+  </div>
+  <nav class="tabs"><div class="in">
+    <button class="tab" data-act="tab" data-tab="courts">Courts</button>
+    <button class="tab" data-act="tab" data-tab="games">Open games<span class="n hidden" id="gamesN"></span></button>
+    <button class="tab" data-act="tab" data-tab="mine">My bookings</button>
+    <button class="tab ${isAdmin() ? '' : 'hidden'}" data-act="tab" data-tab="admin">Admin</button>
+  </div></nav>`;
+}
+
+function updateHeader() {
+  const me = $('#meBtn'); if (me) me.textContent = initials(S.profile.display_name);
+  const sub = $('#sub'); if (sub) sub.textContent = 'Court Board · ' + S.courts.length + ' courts · open 24/7';
+  tickClock();
+}
+function tickClock() { const c = $('#clockText'); if (c) { const n = new Date(); c.textContent = fmtT(n); } }
+
+function updateBadges() {
+  document.querySelectorAll('.tab[data-tab]').forEach(t => t.classList.toggle('on', t.dataset.tab === S.tab));
+  const n = openGamesList().length, el = $('#gamesN');
+  if (el) { el.textContent = n; el.classList.toggle('hidden', n === 0); }
+}
+
+function renderTab() {
+  const v = $('#view'); if (!v || S.stage !== 'app') return;
+  const gw = $('#gridwrap'); const keep = gw ? [gw.scrollTop, gw.scrollLeft] : null;
+  v.innerHTML = ({ courts: viewCourts, games: viewGames, mine: viewMine, admin: viewAdmin })[S.tab]();
+  if (S.tab === 'courts') {
+    const g = $('#gridwrap');
+    if (g && keep) { g.scrollTop = keep[0]; g.scrollLeft = keep[1]; } else scrollToDefault();
+  }
+}
+
+/* ---------- Courts tab ---------- */
+function viewCourts() {
+  const now = new Date(), today = startOfDay(now), maxD = S.settings.max_advance_days;
+  let h = '';
+  if (sameDay(S.day, now)) h += freeNowHTML(now);
+  h += '<div class="days" id="days">';
+  for (let i = 0; i <= maxD; i++) {
+    const d = addDays(today, i);
+    h += `<button class="day${sameDay(d, S.day) ? ' on' : ''}" data-act="day" data-ts="${d.getTime()}" aria-label="${esc(fmtDay(d))}"><span>${d.toLocaleDateString(undefined, {weekday:'short'})}</span><b>${d.getDate()}</b></button>`;
+  }
+  h += '</div><div class="bar">';
+  [['all','All courts'],['clay','Clay'],['turf','Turf']].forEach(([k, l]) => {
+    if (k !== 'all' && !S.courts.some(c => c.surface === k)) return;
+    h += `<button class="chip${S.filter === k ? ' on' : ''}" data-act="filter" data-f="${k}">${l}</button>`;
+  });
+  h += `<span class="sp"></span><button class="chip" data-act="jump" data-h="now">Now</button><button class="chip" data-act="jump" data-h="7">Morning</button><button class="chip" data-act="jump" data-h="18">Evening</button></div>`;
+  h += `<div class="legend"><span><i style="background:var(--clay-soft);border-left:3px solid var(--clay)"></i>Clay</span><span><i style="background:var(--turf-soft);border-left:3px solid var(--turf)"></i>Turf</span><span><i style="background:var(--ball)"></i>Open game</span><span><i style="background:repeating-linear-gradient(135deg,#E8E3D6,#E8E3D6 3px,#DDD6C6 3px,#DDD6C6 6px)"></i>Closed</span><span><i style="background:var(--white);border:1px solid var(--line)"></i>Free — tap to book</span></div>`;
+  h += `<div class="gridwrap" id="gridwrap">${gridHTML()}</div>`;
+  h += `<div class="foot">Bookings are in 30-minute steps, up to ${S.settings.max_minutes} min, up to ${S.settings.max_advance_days} days ahead.</div>`;
+  return h;
+}
+
+function freeNowHTML(now) {
+  const items = S.courts.map(c => {
+    const cur = S.bookings.find(b => b.court_id === c.id && b.s <= now && b.e > now);
+    if (cur) return { c, busy: true, until: cur.e };
+    const next = S.bookings.filter(b => b.court_id === c.id && b.s > now).sort((a, b) => a.s - b.s)[0];
+    return { c, busy: false, until: next ? next.s : null };
+  });
+  const free = items.filter(i => !i.busy), busy = items.filter(i => i.busy);
+  let h = `<section class="now"><div class="now-h"><i></i>Right now<em>${busy.length} of ${items.length} courts in use</em></div>`;
+  if (free.length) {
+    h += '<div class="free-row">' + free.map(i =>
+      `<button class="free ${i.c.surface}" data-act="quick" data-court="${i.c.id}"><b>${esc(i.c.name)}</b><small>${i.until ? 'free until ' + fmtT(i.until) : 'free'} · ${surfaceLabel(i.c.surface)}</small></button>`).join('') + '</div>';
+  } else {
+    const soon = busy.map(i => i.until).sort((a, b) => a - b)[0];
+    h += `<p>Every court is in use. The next one frees up at <b>${soon ? fmtT(soon) : 'a bit later'}</b>.</p>`;
+  }
+  return h + '</section>';
+}
+
+function gridHTML() {
+  const courts = shownCourts(), day0 = S.day, N = Math.round((addDays(day0, 1) - day0) / SLOT_MS), now = new Date();
+  let h = `<div class="grid" style="grid-template-columns:52px repeat(${courts.length},minmax(76px,1fr));grid-template-rows:36px repeat(${N},${ROW_H}px);min-width:${52 + courts.length * 76}px">`;
+  h += `<div class="gh corner" style="grid-column:1;grid-row:1"></div>`;
+  courts.forEach((c, i) => { h += `<div class="gh ${c.surface}" style="grid-column:${i + 2};grid-row:1"><b>${esc(c.name)}</b><small>${surfaceLabel(c.surface)}</small></div>`; });
+  for (let i = 0; i < N; i++) {
+    const t = new Date(day0.getTime() + i * SLOT_MS), half = t.getMinutes() !== 0, past = t.getTime() + SLOT_MS <= now.getTime();
+    h += `<div class="tl${half ? ' half' : ''}" style="grid-column:1;grid-row:${i + 2}">${fmtT(t)}</div>`;
+    courts.forEach((c, ci) => {
+      h += `<button class="cell${half ? ' half' : ''}${past ? ' past' : ''}"${past ? ' disabled tabindex="-1"' : ''} data-act="cell" data-court="${c.id}" data-ms="${t.getTime()}" aria-label="Book ${esc(c.name)} at ${fmtT(t)}" style="grid-column:${ci + 2};grid-row:${i + 2}"></button>`;
+    });
+  }
+  const dayEnd = addDays(day0, 1);
+  S.bookings.forEach(b => {
+    if (b.e <= day0 || b.s >= dayEnd) return;
+    const ci = courts.findIndex(c => c.id === b.court_id); if (ci < 0) return;
+    const r0 = Math.max(0, Math.floor((b.s - day0) / SLOT_MS)), r1 = Math.min(N, Math.ceil((b.e - day0) / SLOT_MS)), span = Math.max(1, r1 - r0);
+    h += blockHTML(b, courts[ci], ci, r0, span);
+  });
+  if (sameDay(day0, now)) {
+    const pos = (now - day0) / SLOT_MS, row = Math.floor(pos);
+    if (row >= 0 && row < N) h += `<div class="nowline" style="grid-row:${row + 2};margin-top:${Math.round((pos - row) * ROW_H)}px"></div>`;
+  }
+  return h + '</div>';
+}
+
+function blockHTML(b, c, ci, r0, span) {
+  const pos = `grid-column:${ci + 2};grid-row:${r0 + 2} / span ${span}`;
+  if (b.kind === 'block') {
+    return `<button class="blk block${span === 1 ? ' s1' : ''}" data-act="blk" data-id="${b.id}" style="${pos}"><span class="who">${esc(b.note || 'Closed')}</span>${span > 1 ? `<span class="meta">${fmtT(b.s)}–${fmtT(b.e)}</span>` : ''}</button>`;
+  }
+  const mine = b.user_id === S.uid, taken = b.players.length + 1, open = b.looking_for_players && taken < 4;
+  let inner = `<span class="who">${esc(shortName(b.ownerName))}${mine ? ' (you)' : ''}</span>`;
+  if (span > 1) inner += `<span class="meta">${fmtT(b.s)}–${fmtT(b.e)}${b.note ? ' · ' + esc(b.note) : ''}</span>`;
+  if (open) inner += `<span class="tag-open">Open ${taken}/4</span>`;
+  else if (span > 1 && b.players.length) inner += `<span class="meta">${taken} playing</span>`;
+  return `<button class="blk ${c.surface}${mine ? ' mine' : ''}${span === 1 ? ' s1' : ''}" data-act="blk" data-id="${b.id}" style="${pos}">${inner}</button>`;
+}
+
+function scrollGrid(idx) { const g = $('#gridwrap'); if (g) g.scrollTop = Math.max(0, idx * ROW_H); }
+function scrollToDefault() {
+  const now = new Date();
+  if (sameDay(S.day, now)) scrollGrid(Math.floor((now - S.day) / SLOT_MS) - 2);
+  else scrollGrid(14);
+}
+
+/* ---------- Open games tab ---------- */
+function openGamesList() {
+  const now = new Date();
+  return S.bookings.filter(b => b.kind === 'booking' && b.looking_for_players && b.e > now &&
+    b.user_id !== S.uid && !b.players.some(p => p.id === S.uid) && b.players.length + 1 < 4);
+}
+function groupByDay(list) {
+  const out = []; let last = null;
+  list.forEach(b => { const k = startOfDay(b.s).getTime(); if (k !== last) { out.push({ k, items: [] }); last = k; } out[out.length - 1].items.push(b); });
+  return out;
+}
+function dayLabel(ts) {
+  const d = new Date(ts), now = new Date();
+  if (sameDay(d, now)) return 'Today'; if (sameDay(d, addDays(now, 1))) return 'Tomorrow'; return fmtDay(d);
+}
+function cardHTML(b, extra) {
+  const c = courtById(b.court_id) || { name: 'Court', surface: '' };
+  const taken = b.players.length + 1, mine = b.user_id === S.uid;
+  const role = mine ? '<span class="pill">Host</span>' : '<span class="pill">Playing</span>';
+  return `<button class="card ${c.surface}" data-act="card" data-id="${b.id}">
+    <div class="t">${fmtT(b.s)}<small>to ${fmtT(b.e)}</small></div>
+    <div class="d"><b>${esc(c.name)} · ${surfaceLabel(c.surface)}${extra === 'mine' ? role : ''}${extra === 'mine' && b.looking_for_players && taken < 4 ? '<span class="pill open">Open</span>' : ''}</b>
+    <span>${esc(shortName(b.ownerName))}${b.note ? ' — ' + esc(b.note) : ''} · ${taken}/4 ${extra === 'games' ? '· ' + (4 - taken) + ' spot' + (4 - taken > 1 ? 's' : '') + ' left' : 'players'}</span></div>
+    ${extra === 'games' ? `<span class="btn sm primary" data-act="join" data-id="${b.id}">Join</span>` : ''}</button>`;
+}
+function viewGames() {
+  const list = openGamesList();
+  if (!list.length) return `<div class="empty"><b>No open games right now</b><br>Looking for a hit? Book a court and tick “Looking for players” — it'll show up here for everyone.<br><button class="btn primary" data-act="tab" data-tab="courts">Find a court</button></div>`;
+  return groupByDay(list).map(g => `<div class="h2">${esc(dayLabel(g.k))}</div>` + g.items.map(b => cardHTML(b, 'games')).join('')).join('');
+}
+
+/* ---------- My bookings tab ---------- */
+function myList() {
+  const now = new Date();
+  return S.bookings.filter(b => b.kind === 'booking' && b.e > now && (b.user_id === S.uid || b.players.some(p => p.id === S.uid)));
+}
+function viewMine() {
+  const list = myList(), hosted = list.filter(b => b.user_id === S.uid).length;
+  if (!list.length) return `<div class="empty"><b>Nothing booked</b><br>Your upcoming games will appear here.<br><button class="btn primary" data-act="tab" data-tab="courts">Book a court</button></div>`;
+  return `<div class="quota">You're hosting ${hosted} of ${S.settings.max_upcoming_per_member} allowed upcoming bookings.</div>` +
+    groupByDay(list).map(g => `<div class="h2">${esc(dayLabel(g.k))}</div>` + g.items.map(b => cardHTML(b, 'mine')).join('')).join('');
+}
+
+/* ---------- Admin tab ---------- */
+function blockGroups() {
+  const now = new Date(), map = {};
+  S.bookings.filter(b => b.kind === 'block' && b.e > now).forEach(b => {
+    const k = (b.note || '') + '|' + b.s.getTime() + '|' + b.e.getTime();
+    (map[k] = map[k] || { note: b.note, s: b.s, e: b.e, ids: [], courts: [] });
+    map[k].ids.push(b.id); const c = courtById(b.court_id); if (c) map[k].courts.push(c.name);
+  });
+  return Object.values(map).sort((a, b) => a.s - b.s);
+}
+function adminBlocksHTML() {
+  const g = blockGroups();
+  if (!g.length) return '<p class="fine" style="margin:6px 0 0">No upcoming closures.</p>';
+  return g.map(x => `<div class="row"><div class="g"><b>${esc(x.note || 'Closed')}</b><small>${esc(x.courts.join(', '))} · ${esc(fmtDay(x.s))} ${fmtT(x.s)} → ${sameDay(x.s, x.e) ? '' : esc(fmtDay(x.e)) + ' '}${fmtT(x.e)}</small></div><button class="btn sm danger" data-act="rm-block" data-ids="${x.ids.join(',')}">Remove</button></div>`).join('');
+}
+function viewAdmin() {
+  if (!isAdmin()) return '<div class="empty">Admins only.</div>';
+  const s = S.settings, start = new Date(Math.ceil(Date.now() / 3600000) * 3600000), end = new Date(start.getTime() + 2 * 3600000);
+  if (!S.members.length) loadMembers();
+  return `
+  <div class="h2">Close courts</div>
+  <div class="panel form">
+    <div class="checks" id="blkCourts">${S.courts.map(c => `<label><input type="checkbox" value="${c.id}" checked> ${esc(c.name)}</label>`).join('')}</div>
+    <div class="two"><div><label for="blkS">From</label><input id="blkS" type="datetime-local" value="${toLocalInput(start)}"></div><div><label for="blkE">Until</label><input id="blkE" type="datetime-local" value="${toLocalInput(end)}"></div></div>
+    <label for="blkL">Reason (shown on the grid)</label><input id="blkL" type="text" maxlength="80" placeholder="Resurfacing, coaching, tournament…">
+    <button class="btn primary" data-act="add-block">Close these courts</button>
+    <div class="msg" id="blkMsg"></div>
+    <div id="blockList" style="margin-top:6px">${adminBlocksHTML()}</div>
+  </div>
+  <div class="h2">Club rules</div>
+  <div class="panel form">
+    <label for="sCode">Club code (new members need this)</label>
+    <input id="sCode" type="text" value="${esc(s.join_code)}" autocapitalize="off">
+    <div class="two"><div><label for="sAdv">Book up to (days ahead)</label><input id="sAdv" type="number" min="1" max="60" value="${s.max_advance_days}"></div>
+    <div><label for="sUp">Upcoming bookings each</label><input id="sUp" type="number" min="1" max="20" value="${s.max_upcoming_per_member}"></div></div>
+    <label for="sMin">Longest booking (minutes)</label>
+    <select id="sMin">${[30, 60, 90, 120, 150, 180].map(m => `<option value="${m}"${m === s.max_minutes ? ' selected' : ''}>${m}</option>`).join('')}</select>
+    <button class="btn primary" data-act="save-settings">Save rules</button>
+    <div class="msg" id="setMsg"></div>
+  </div>
+  <div class="h2">Members <span id="memCount" style="color:var(--ink-soft);font-weight:400"></span></div>
+  <div class="panel" id="memberList">${membersHTML()}</div>`;
+}
+async function loadMembers() {
+  const { data, error } = await sb.from('profiles').select('id,display_name,is_member,is_admin').eq('is_member', true).order('display_name');
+  if (error) return toast(error.message, true);
+  S.members = data;
+  const el = $('#memberList'); if (el) el.innerHTML = membersHTML();
+}
+function membersHTML() {
+  const cnt = $('#memCount'); if (cnt) cnt.textContent = S.members.length ? '(' + S.members.length + ')' : '';
+  if (!S.members.length) return '<p class="fine" style="margin:0">Loading…</p>';
+  return S.members.map(m => `<div class="row"><div class="g"><b>${esc(m.display_name || 'Unnamed')}</b>${m.is_admin ? '<span class="pill open">Admin</span>' : ''}</div>` +
+    (m.id === S.uid ? '<small style="color:var(--ink-soft)">You</small>' :
+      `<button class="btn sm" data-act="member-admin" data-id="${m.id}" data-admin="${m.is_admin ? 0 : 1}">${m.is_admin ? 'Remove admin' : 'Make admin'}</button><button class="btn sm danger" data-act="member-remove" data-id="${m.id}">Remove</button>`) + '</div>').join('');
+}
+
+/* =====================================================================
+   7. Sheets & toasts
+   ===================================================================== */
+function openSheet(html) {
+  document.querySelector('.sheet-bg') && document.querySelector('.sheet-bg').remove();
+  const el = document.createElement('div'); el.className = 'sheet-bg';
+  el.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
+  el.addEventListener('click', e => { if (e.target === el) closeSheet(); });
+  document.body.appendChild(el); document.body.classList.add('lock');
+  requestAnimationFrame(() => el.classList.add('in'));
+}
+function closeSheet() {
+  const el = document.querySelector('.sheet-bg'); if (el) el.remove();
+  document.body.classList.remove('lock'); S.sheet = null;
+}
+let toastT;
+function toast(msg, err) {
+  const old = $('.toast'); if (old) old.remove();
+  const t = document.createElement('div'); t.className = 'toast' + (err ? ' err' : ''); t.setAttribute('role', 'status'); t.textContent = msg;
+  document.body.appendChild(t); clearTimeout(toastT); toastT = setTimeout(() => t.remove(), 3600);
+}
+function setMsg(id, text, ok) { const m = $(id); if (m) { m.textContent = text || ''; m.classList.toggle('ok', !!ok); } }
+
+/* ---------- New booking ---------- */
+function openNewBooking(courtId, startMs) {
+  const c = courtById(courtId), start = new Date(startMs);
+  const clash = S.bookings.filter(b => b.court_id === courtId && b.e > start).sort((a, b) => a.s - b.s)[0];
+  if (clash && clash.s <= start) { toast('That slot has just been taken.', true); return refresh(); }
+  const free = clash ? Math.floor((clash.s - start) / 60000) : 240;
+  const opts = [30, 60, 90, 120, 150, 180].filter(m => m <= S.settings.max_minutes && m <= free);
+  if (!opts.length) return;
+  const def = opts.includes(60) ? 60 : opts[opts.length - 1];
+  S.sheet = { type: 'new', courtId, startMs, minutes: def };
+  openSheet(`<h3>${esc(c.name)} <span class="tag ${c.surface}">${surfaceLabel(c.surface).toUpperCase()}</span></h3>
+  <div class="when">${esc(fmtDay(start))} · from <b>${fmtT(start)}</b> · <span id="endsAt"></span></div>
+  <label class="l">How long?</label>
+  <div class="dur" id="dur">${[30, 60, 90, 120].filter(m => m <= S.settings.max_minutes).map(m => `<button data-act="dur" data-m="${m}" class="${m === def ? 'on' : ''}"${m > free ? ' disabled' : ''}>${m < 60 ? m + 'm' : (m / 60) + 'h' + (m % 60 ? ' 30' : '')}</button>`).join('')}</div>
+  <label class="l" for="bNote">Note (optional)</label>
+  <input id="bNote" type="text" maxlength="80" placeholder="e.g. Doubles — need a 4th">
+  <label class="opt"><input type="checkbox" id="bOpen"><span><b>Looking for players</b><small>Show this in “Open games” so others can join you.</small></span></label>
+  <div class="msg" id="sheetErr"></div>
+  <div class="acts"><button class="btn" data-act="close-sheet">Cancel</button><button class="btn primary" data-act="confirm-book">Book ${esc(c.name)}</button></div>`);
+  updateEnds();
+}
+function updateEnds() {
+  const sh = S.sheet; if (!sh || sh.type !== 'new') return;
+  const end = new Date(sh.startMs + sh.minutes * 60000), el = $('#endsAt'); if (el) el.innerHTML = 'until <b>' + fmtT(end) + '</b>';
+}
+
+/* ---------- Booking detail ---------- */
+function openDetail(id) {
+  const b = S.bookings.find(x => x.id === id); if (!b) return;
+  const c = courtById(b.court_id) || { name: 'Court', surface: 'hard' }, now = new Date();
+  S.sheet = { type: 'detail', id };
+  const when = `${esc(fmtDay(b.s))} · ${fmtT(b.s)}–${fmtT(b.e)}`;
+  if (b.kind === 'block') {
+    return openSheet(`<h3>${esc(c.name)}</h3><div class="when">${when}</div><div class="note"><b>${esc(b.note || 'Closed')}</b><br><small>This court is closed to bookings.</small></div>
+    <div class="acts"><button class="btn" data-act="close-sheet">Close</button>${isAdmin() ? `<button class="btn danger" data-act="rm-block" data-ids="${b.id}">Remove closure</button>` : ''}</div>`);
+  }
+  const mine = b.user_id === S.uid, joined = b.players.some(p => p.id === S.uid), taken = b.players.length + 1, full = taken >= 4, past = b.e <= now;
+  const seats = [`<li><span class="av">${esc(initials(b.ownerName))}</span><span>${esc(b.ownerName || 'Member')}${mine ? ' (you)' : ''} <span class="pill">Host</span></span></li>`]
+    .concat(b.players.map(p => `<li><span class="av">${esc(initials(p.name))}</span><span>${esc(p.name)}${p.id === S.uid ? ' (you)' : ''}</span></li>`));
+  if (b.looking_for_players && !past) for (let i = taken; i < 4; i++) seats.push('<li class="seat"><span class="av">+</span><span>Open spot</span></li>');
+  let acts = '';
+  if (mine && !past) acts += `<button class="btn" data-act="toggle-open" data-id="${b.id}">${b.looking_for_players ? 'Stop looking for players' : 'Look for players'}</button>`;
+  if (!mine && !joined && b.looking_for_players && !full && !past) acts += `<button class="btn primary" data-act="join" data-id="${b.id}">Join this game</button>`;
+  if (joined && !past) acts += `<button class="btn" data-act="leave" data-id="${b.id}">Leave game</button>`;
+  if ((mine || joined) && !past) acts += `<button class="btn" data-act="ics" data-id="${b.id}">Add to calendar</button>`;
+  if (mine && !past) acts += `<button class="btn danger" data-act="cancel" data-id="${b.id}">Cancel booking</button>`;
+  else if (isAdmin() && !past) acts += `<button class="btn danger" data-act="cancel" data-id="${b.id}">Cancel booking (admin)</button>`;
+  openSheet(`<h3>${esc(c.name)} <span class="tag ${c.surface}">${surfaceLabel(c.surface).toUpperCase()}</span></h3>
+  <div class="when">${when}</div>
+  ${b.note ? `<div class="note">${esc(b.note)}</div>` : ''}
+  <label class="l">Who's playing · ${taken}/4</label><ul class="players">${seats.join('')}</ul>
+  <div class="acts col">${acts}<button class="btn" data-act="close-sheet">Close</button></div>`);
+}
+
+function openMenu() {
+  openSheet(`<h3>Your account</h3><div class="when">Signed in with ${esc(S.session && S.session.user ? S.session.user.email : '')}</div>
+  <label class="l" for="mName">Name shown on bookings</label>
+  <input id="mName" type="text" maxlength="40" value="${esc(S.profile.display_name)}">
+  <div class="msg" id="sheetErr"></div>
+  <div class="acts"><button class="btn" data-act="signout">Sign out</button><button class="btn primary" data-act="save-name">Save name</button></div>`);
+}
+
+function downloadICS(b) {
+  const c = courtById(b.court_id), f = d => d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const txt = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Court Board//EN', 'BEGIN:VEVENT', 'UID:' + b.id + '@courtboard', 'DTSTAMP:' + f(new Date()),
+    'DTSTART:' + f(b.s), 'DTEND:' + f(b.e), 'SUMMARY:Tennis - ' + (c ? c.name : 'Court') + ' (' + CONFIG.CLUB_NAME.replace(/[,;\n]/g, ' ') + ')',
+    'DESCRIPTION:' + String(b.note || '').replace(/[,;\n]/g, ' '), 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([txt], { type: 'text/calendar' })); a.download = 'tennis.ics';
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+/* =====================================================================
+   8. Actions (one click handler for the whole app)
+   ===================================================================== */
+async function rpc(name, args, okMsg) {
+  const { error } = await sb.rpc(name, args);
+  if (error) { toast(error.message, true); return false; }
+  if (okMsg) toast(okMsg); await refresh(); return true;
+}
+
+const ACTIONS = {
+  tab(el) { S.tab = el.dataset.tab; closeSheet(); renderTab(); updateBadges(); window.scrollTo(0, 0); },
+  day(el) { S.day = new Date(+el.dataset.ts); renderTab(); const on = document.querySelector('.day.on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' }); },
+  filter(el) { S.filter = el.dataset.f; renderTab(); },
+  jump(el) {
+    if (el.dataset.h === 'now') { if (!sameDay(S.day, new Date())) { S.day = startOfDay(new Date()); renderTab(); } scrollToDefault(); return; }
+    const t = new Date(S.day.getFullYear(), S.day.getMonth(), S.day.getDate(), +el.dataset.h);
+    scrollGrid(Math.round((t - S.day) / SLOT_MS));
+  },
+  cell(el) { openNewBooking(el.dataset.court, +el.dataset.ms); },
+  quick(el) { openNewBooking(el.dataset.court, floorSlot(new Date()).getTime()); },
+  blk(el) { openDetail(el.dataset.id); },
+  card(el) { openDetail(el.dataset.id); },
+  'close-sheet'() { closeSheet(); },
+  dur(el) {
+    if (!S.sheet || S.sheet.type !== 'new') return;
+    S.sheet.minutes = +el.dataset.m;
+    document.querySelectorAll('#dur button').forEach(b => b.classList.toggle('on', b === el)); updateEnds();
+  },
+  async 'confirm-book'(el) {
+    const sh = S.sheet; if (!sh || sh.type !== 'new') return;
+    el.disabled = true; setMsg('#sheetErr', '');
+    const { error } = await sb.rpc('book_court', {
+      p_court: sh.courtId, p_start: new Date(sh.startMs).toISOString(), p_minutes: sh.minutes,
+      p_note: $('#bNote').value.trim() || null, p_open: $('#bOpen').checked
+    });
+    if (error) { setMsg('#sheetErr', error.message); el.disabled = false; refresh(); return; }
+    const c = courtById(sh.courtId); closeSheet(); toast('Booked ' + c.name + ' at ' + fmtT(new Date(sh.startMs))); refresh();
+  },
+  async join(el, ev) { ev.stopPropagation(); if (await rpc('join_booking', { p_booking: el.dataset.id }, 'You\'re in!')) closeSheet(); },
+  async leave(el) { if (await rpc('leave_booking', { p_booking: el.dataset.id }, 'You left the game.')) closeSheet(); },
+  async 'toggle-open'(el) {
+    const b = S.bookings.find(x => x.id === el.dataset.id); if (!b) return;
+    const { error } = await sb.from('bookings').update({ looking_for_players: !b.looking_for_players }).eq('id', b.id);
+    if (error) return toast(error.message, true);
+    await refresh(); openDetail(b.id);
+  },
+  async cancel(el) {
+    if (!S.sheet.confirmCancel) { S.sheet.confirmCancel = true; el.textContent = 'Tap again to cancel'; return; }
+    const { data, error } = await sb.from('bookings').delete().eq('id', el.dataset.id).select('id');
+    if (error || !data || !data.length) return toast(error ? error.message : 'Could not cancel that booking.', true);
+    closeSheet(); toast('Booking cancelled.'); refresh();
+  },
+  ics(el) { const b = S.bookings.find(x => x.id === el.dataset.id); if (b) downloadICS(b); },
+  menu() { openMenu(); },
+  async 'save-name'() {
+    const name = $('#mName').value.trim(); if (name.length < 2) return setMsg('#sheetErr', 'Please enter your name.');
+    const { error } = await sb.from('profiles').update({ display_name: name }).eq('id', S.uid);
+    if (error) return setMsg('#sheetErr', error.message);
+    S.profile.display_name = name; closeSheet(); updateHeader(); toast('Name updated.'); refresh();
+  },
+  async signout() { closeSheet(); await sb.auth.signOut(); },
+
+  /* auth */
+  async 'send-link'(el) {
+    const email = $('#email').value.trim();
+    if (!/^\S+@\S+\.\S+$/.test(email)) return setMsg('#msg', 'Enter a valid email address.');
+    el.disabled = true; setMsg('#msg', '');
+    const { error } = await sb.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname } });
+    if (error) { el.disabled = false; return setMsg('#msg', error.message); }
+    S.sentTo = email; render();
+  },
+  async 'verify-otp'(el) {
+    const token = $('#otp').value.trim(); if (!token) return setMsg('#msg', 'Enter the code from the email.');
+    el.disabled = true;
+    const { error } = await sb.auth.verifyOtp({ email: S.sentTo, token, type: 'email' });
+    if (error) { el.disabled = false; setMsg('#msg', error.message); }
+  },
+  'reset-email'() { S.sentTo = null; render(); },
+  async 'join-club'(el) {
+    el.disabled = true; setMsg('#msg', '');
+    const { error } = await sb.rpc('claim_membership', { p_code: $('#jcode').value, p_name: $('#jname').value });
+    if (error) { el.disabled = false; return setMsg('#msg', error.message); }
+    S.uid = undefined; handleSession(S.session);
+  },
+
+  /* admin */
+  async 'add-block'(el) {
+    const ids = [...document.querySelectorAll('#blkCourts input:checked')].map(i => i.value);
+    const s = new Date($('#blkS').value), e = new Date($('#blkE').value);
+    if (!ids.length) return setMsg('#blkMsg', 'Choose at least one court.');
+    if (isNaN(s) || isNaN(e) || e <= s) return setMsg('#blkMsg', 'Check the start and end times.');
+    el.disabled = true; setMsg('#blkMsg', '');
+    const { error } = await sb.rpc('admin_block', { p_courts: ids, p_start: s.toISOString(), p_end: e.toISOString(), p_label: $('#blkL').value.trim() });
+    el.disabled = false;
+    if (error) return setMsg('#blkMsg', error.message);
+    setMsg('#blkMsg', 'Courts closed.', true); $('#blkL').value = ''; refresh();
+  },
+  async 'rm-block'(el) {
+    const ids = el.dataset.ids.split(',');
+    const { error } = await sb.from('bookings').delete().in('id', ids);
+    if (error) return toast(error.message, true);
+    closeSheet(); toast('Closure removed.'); refresh();
+  },
+  async 'save-settings'(el) {
+    const code = $('#sCode').value.trim();
+    if (code.length < 4) return setMsg('#setMsg', 'The club code needs at least 4 characters.');
+    el.disabled = true;
+    const { data, error } = await sb.from('club_settings').update({
+      join_code: code, max_advance_days: +$('#sAdv').value, max_upcoming_per_member: +$('#sUp').value,
+      max_minutes: +$('#sMin').value, updated_at: new Date().toISOString()
+    }).eq('id', 1).select().single();
+    el.disabled = false;
+    if (error) return setMsg('#setMsg', error.message);
+    S.settings = data; setMsg('#setMsg', 'Saved.', true);
+  },
+  async 'member-admin'(el) { if (await rpc('admin_set_member', { p_user: el.dataset.id, p_member: true, p_admin: el.dataset.admin === '1' })) loadMembers(); },
+  async 'member-remove'(el) {
+    if (el.dataset.sure !== '1') { el.dataset.sure = '1'; el.textContent = 'Sure?'; return; }
+    if (await rpc('admin_set_member', { p_user: el.dataset.id, p_member: false, p_admin: false }, 'Member removed.')) loadMembers();
+  }
+};
+
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]'); if (!el || el.disabled) return;
+  const fn = ACTIONS[el.dataset.act]; if (fn) fn(el, e);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeSheet();
+  if (e.key === 'Enter' && e.target.tagName === 'INPUT') {
+    const map = { email: 'send-link', otp: 'verify-otp', jcode: 'join-club', jname: 'join-club', mName: 'save-name', bNote: 'confirm-book' };
+    const act = map[e.target.id]; if (act) { const b = document.querySelector('[data-act="' + act + '"]'); if (b) b.click(); }
+  }
+});
+
+/* =====================================================================
+   9. Boot
+   ===================================================================== */
+function init() {
+  if (!configured()) { S.stage = 'setup'; return render(); }
+  sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
+  sb.auth.onAuthStateChange((_evt, session) => { setTimeout(() => handleSession(session), 0); });
+  sb.auth.getSession().then(({ data }) => handleSession(data.session));
+  setInterval(tickClock, 15000);
+  setInterval(() => { if (S.stage === 'app' && (S.tab === 'courts' || S.tab === 'games')) renderTab(); }, 60000);
+  setInterval(() => { if (S.stage === 'app') refresh(); }, 5 * 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && S.stage === 'app') refresh(); });
+}
+document.title = CONFIG.CLUB_NAME + ' · Court Board';
+init();
+</script>
+</body>
+</html>
